@@ -105,7 +105,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #328776;outline-off
 .pending-link small{display:block;color:var(--mu);margin-top:2px}
 .payment-balance{display:block;color:var(--mu);font-size:.83rem;margin-top:3px}
 .pair-person{border-left:4px solid;padding-left:7px}.pair-person.seat1{border-color:#4187d8}.pair-person.seat2{border-color:#df71a4}.pair-tabs{display:flex;gap:6px;margin:10px 0}.pair-tabs [aria-pressed=true]{outline:2px solid var(--tx)}
-[hidden]{display:none!important}html[data-seat]{--tone:#285fa7;--wash:#e8f2ff;--bg:#f3f7fc;--ac:var(--tone)}html[data-seat=pink]{--tone:#a23771;--wash:#fbe6f0;--bg:#fcf5f9}#perspective{display:flex;background:var(--wash);border-radius:16px;padding:4px;gap:3px;margin:4px 0 16px}#perspective button{flex:1;border:0;border-radius:12px;padding:10px 4px;font:inherit;font-weight:600;color:var(--tone);background:transparent}#perspective [aria-pressed=true]{background:var(--card);box-shadow:0 1px 5px #0002}#app header h1,#tb button.on,.summary h3{color:var(--tone)}#app header #fab{background:var(--tone);color:white}.summary{background:linear-gradient(135deg,var(--wash),var(--card) 75%)}.summary h3{font-size:28px;margin:4px 0 12px}.shared-meta{display:block;margin:6px 0;color:var(--mu)}@media(prefers-color-scheme:dark){html[data-seat]{--bg:#101622;--wash:#1e324c;--tone:#9bc6ff}html[data-seat=pink]{--bg:#1d141c;--wash:#402839;--tone:#ffb6d7}#app header #fab{color:#17191d}}</style></head><body>
+[hidden]{display:none!important}html[data-seat]{--tone:#285fa7;--wash:#e8f2ff;--bg:#f3f7fc;--ac:var(--tone)}html[data-seat=pink]{--tone:#a23771;--wash:#fbe6f0;--bg:#fcf5f9}#perspective{display:flex;background:var(--wash);border-radius:16px;padding:4px;gap:3px;margin:4px 0 16px}#perspective button{flex:1;border:0;border-radius:12px;padding:10px 4px;font:inherit;font-weight:600;color:var(--tone);background:transparent}#perspective [aria-pressed=true]{background:var(--card);box-shadow:0 1px 5px #0002}#app header h1,#tb button.on,.summary h3{color:var(--tone)}#app header #fab{background:var(--tone);color:white}.summary{background:linear-gradient(135deg,var(--wash),var(--card) 75%)}.summary h3{font-size:28px;margin:4px 0 12px}.shared-meta{display:block;margin:6px 0;color:var(--mu)}@media(prefers-color-scheme:dark){html[data-seat]{--bg:#101622;--wash:#1e324c;--tone:#9bc6ff}html[data-seat=pink]{--bg:#1d141c;--wash:#402839;--tone:#ffb6d7}#app header #fab{color:#17191d}}.savings{margin-top:16px}.savings h2{font-size:32px;margin:6px 0}.asset-list,.saving-members{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0}.asset-list div,.saving-member{display:grid;gap:5px;background:var(--wash);border-radius:14px;padding:12px;overflow-wrap:anywhere}.saving-member progress{width:100%;accent-color:var(--tone)}.saving-member:has(.seat2) progress{accent-color:#c54d91}.savings details{margin-top:16px}.savings summary{cursor:pointer;font-weight:600}</style></head><body>
 <div id="preview-warning" style="background:#fff3d8;color:#75510a;padding:12px 18px;font:14px system-ui;text-align:center">Önizleme uygulamayı çalıştırmıyorsa bu dosyayı GitHub Pages üzerinde aç. Finansal verilerini önce yedekle.</div><div id="app"><header><h1>Cebim</h1><div class="header-tools"><button class="btn" id="fab" aria-label="Yeni kayıt">+ Ekle</button><button class="btn" id="searchAll">İşlem ara</button><button class="ic" id="gs" aria-label="Ayarlar ve yedek">⚙︎</button></div></header><div id="perspective" role="group" aria-label="Görünüm"><button data-lens="me">Ben</button><button data-lens="peer">Sevgilim</button><button data-lens="both">Biz</button></div><div id="hero"></div><div id="bn"></div><div id="main"></div></div>
 <nav id="tb"><button data-v="home" class="on">Ana sayfa</button><button data-v="income">Gelirler</button><button data-v="expense">Giderler</button><button data-v="debt">Borçlar</button><button data-v="day">Takvim</button><button data-v="pair">Birlikte</button></nav>
 <p class="note" id="offlineState" style="text-align:center" role="status"></p><div id="ov"></div><div id="ts"></div>
@@ -696,8 +696,59 @@ function sharedMenu(){
  const cards=view==='home'?people.map(p=>'<section class="panel summary">'+tag(p)+'<small class="shared-meta">Cebinde</small><h3>'+money(p.d.cash)+'</h3><div class="row"><span>Toplam borç</span><b>'+money(debts(p).reduce((a,x)=>a+(Number(x.amount)||0),0))+'</b></div><div class="row"><span>'+esc(String(p.d.end||''))+' sonunda tahmini</span><b>'+money(p.d.available)+'</b></div></section>').join(''):'';
  return header+cards+(view==='home'?'<h3>Yaklaşan hareketler</h3>':'<label>Ay<input id="sharedMonth" type="month" value="'+att(month)+'"></label>')+(view==='expense'||view==='income'?'<p>Planlananlar dahil toplam <b>'+money(Math.abs(rows.reduce((n,x)=>n+(Number(x.i.amount)||0),0)))+'</b></p>':'')+'<section class="panel">'+(rows.map(row).join('')||'<p>Bu seçimde hareket yok.</p>')+'</section>';
 }
+const assetNames={gold:'Altın',fund:'Fon',stock:'Hisse senedi',cash:'Nakit'};
+const savingKinds={value:'Güncel değer',add:'Katkı',take:'Çekim'};
+function savingsData(data,month){
+ const amounts={gold:0,fund:0,stock:0,cash:0};
+ let contribution=0;
+ const entries=(Array.isArray(data?.entries)?data.entries:[]).filter(e=>e&&Object.hasOwn(amounts,e.asset)&&Object.hasOwn(savingKinds,e.kind)&&Number.isFinite(e.amount)&&e.amount>=0&&typeof e.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(e.date)).slice().sort((a,b)=>a.date.localeCompare(b.date));
+ for(const e of entries){
+ if(e.date>tdy())continue;
+ if(e.kind==='value')amounts[e.asset]=e.amount;
+ else amounts[e.asset]+=e.kind==='add'?e.amount:-e.amount;
+ if(e.date.startsWith(month)&&e.kind==='add')contribution+=e.amount;
+ }
+ return {amounts,contribution,entries,total:Object.values(amounts).reduce((a,b)=>a+b,0)};
+}
+let savingsMonth='';
+function savingsPanel(){
+ const month=savingsMonth||tdy().slice(0,7), seat=pairState?.seat||Number(pairRead('seat'))||1;
+ const people=[{name:pairRead('name')||'Ben',seat,data:pairState?.writer===false?pairState.own?.savings:st.savings,mine:true}];
+ if(pairState?.partner?.data)people.push({name:pairState.partner.data.name,seat:3-seat,data:pairState.partner.data.savings});
+ const profiles=people.map(p=>({...p,...savingsData(p.data,month)}));
+ const money=n=>f(n)+' ₺', owner=p=>'<b class="pair-person seat'+p.seat+'">'+esc(String(p.name||'Partnerim'))+'</b>';
+ const editable=pairState?.writer!==false;
+ const cards=profiles.map(p=>{
+ const target=Number(p.data?.goal??(p.seat===1?10000:5000));
+ return '<div class="saving-member">'+owner(p)+'<strong>'+money(p.total)+'</strong><small>Ayın katkısı · '+money(p.contribution)+' / '+money(target)+'</small><progress aria-label="Aylık katkı hedefi" max="'+Math.max(1,target)+'" value="'+Math.min(target,p.contribution)+'"></progress></div>';
+ }).join('');
+ const log=profiles.flatMap(p=>p.entries.map((e,index)=>({p,e,index}))).filter(x=>x.e.date.startsWith(month)).sort((a,b)=>b.e.date.localeCompare(a.e.date));
+ return '<section class="panel savings"><div class="home-section-title">Ortak birikim</div><h2>'+money(profiles.reduce((a,p)=>a+p.total,0))+'</h2><small>Kaydettiğiniz son değerlere göre</small><div class="asset-list">'+Object.entries(assetNames).map(([k,n])=>'<div><small>'+n+'</small><b>'+money(profiles.reduce((a,p)=>a+p.amounts[k],0))+'</b></div>').join('')+'</div><label>Katkı ayı<input id="savingMonth" type="month" value="'+att(month)+'"></label><div class="saving-members">'+cards+'</div>'+(editable?'<button class="btn" id="savingAdd">Birikim kaydet</button> <button class="btn" id="savingGoal">Hedefimi düzenle</button>':'')+'<details><summary>Varlık dağılımı ve hareketler</summary>'+profiles.map(p=>'<div class="row">'+owner(p)+'<span>'+Object.entries(assetNames).map(([k,n])=>n+' · '+money(p.amounts[k])).join('<br>')+'</span></div>').join('')+(log.map(({e,p,index})=>'<div class="row"><span>'+owner(p)+'<br>'+fullDay(e.date)+' · '+assetNames[e.asset]+'<br>'+savingKinds[e.kind]+' · '+money(e.amount)+'</span>'+(p.mine&&editable?'<button class="btn" data-sedit="'+index+'">Düzenle</button>':'')+'</div>').join('')||'<p>Bu ay kayıt yok.</p>')+'</details></section>';
+}
+function savingEditor(entry,goal=false){
+ const data=st.savings||{entries:[]};
+ const options=(obj,v)=>Object.entries(obj).map(([k,n])=>'<option value="'+k+'" '+(k===v?'selected':'')+'>'+n+'</option>').join('');
+ sheet('<h3>'+(goal?'Aylık katkı hedefim':entry?'Kaydı düzenle':'Birikim kaydet')+'</h3>'+(goal?'':'<label>Varlık<select id="svAsset">'+options(assetNames,entry?.asset)+'</select></label><label>İşlem<select id="svKind">'+options(savingKinds,entry?.kind)+'</select></label><p class="note">Başlangıç bakiyesi ve fiyat değişimi için güncel değeri gir. Yeni yatırdığın para için Katkı seç. Bu kayıt kişisel nakit bakiyeni etkilemez.</p><label>Tarih<input id="svDate" type="date" max="'+tdy()+'" value="'+att(entry?.date||tdy())+'"></label>')+'<label>Tutar (₺)<input id="svAmount" inputmode="decimal" placeholder="0,00" value="'+(goal?Number(data.goal??((pairState?.seat||1)===1?10000:5000)):entry?.amount??'')+'"></label><button class="btn w" id="svSave">Kaydet</button>'+(entry?'<button class="btn w" id="svDelete">Kaydı kaldır</button>':''),()=>{
+ const finish=entries=>{st.savings={...data,entries};save();close();render()};
+ $('svSave').onclick=()=>{
+ const raw=$('svAmount').value.trim(),value=Number(raw.replace(',','.'));
+ if(!/^\d+([.,]\d{1,2})?$/.test(raw)||!Number.isSafeInteger(Math.round(value*100)))return toast('Tutarı binlik ayırıcı olmadan gir.');
+ if(goal){if(!value)return toast('Hedef sıfırdan büyük olmalı.');data.goal=value;finish(data.entries||[]);return}
+ const date=$('svDate').value,kind=$('svKind').value;
+ if(!date||date>tdy()||(!value&&kind!=='value'))return toast('Tarihi ve tutarı kontrol et.');
+ const row={asset:$('svAsset').value,kind,date,amount:value};
+ const list=(data.entries||[]).slice();if(entry)list[list.indexOf(entry)]=row;else list.push(row);
+ const balances={};for(const e of list.slice().sort((a,b)=>a.date.localeCompare(b.date))){balances[e.asset]=e.kind==='value'?e.amount:(balances[e.asset]||0)+(e.kind==='add'?e.amount:-e.amount);if(balances[e.asset]<-0.001)return toast('Çekim o tarihteki birikimi aşıyor.')}
+ finish(list)
+ };
+ if(entry)$('svDelete').onclick=()=>{if(confirm('Bu birikim kaydı kaldırılsın mı?')){const list=data.entries.filter(e=>e!==entry);let amount=0;for(const e of list.filter(x=>x.asset===entry.asset).sort((a,b)=>a.date.localeCompare(b.date))){amount=e.kind==='value'?e.amount:amount+(e.kind==='add'?e.amount:-e.amount);if(amount<-.001)return toast('Önce bu kayda bağlı çekimi düzenle.')}finish(list)}};
+ });
+}
+
 function showShared(){
- $('main').innerHTML=sharedMenu();
+ const showSavings=lens==='both'&&view==='home',expanded=$('main').querySelector('.savings details')?.open;
+ $('main').innerHTML=sharedMenu()+(showSavings?savingsPanel():'');
+ if(showSavings){$('main').querySelector('.savings details').open=!!expanded;$('savingMonth').onchange=e=>{savingsMonth=e.target.value;showShared()};if($('savingAdd')){$('savingAdd').onclick=()=>savingEditor();$('savingGoal').onclick=()=>savingEditor(null,true);$('main').querySelectorAll('[data-sedit]').forEach(b=>b.onclick=()=>savingEditor(savingsData(st.savings,savingsMonth).entries[Number(b.dataset.sedit)]))}}
  if($('sharedMonth'))$('sharedMonth').onchange=e=>{pairMonth=e.target.value;showShared()};
  const setup=$('main').querySelector('[data-sharing]');if(setup)setup.onclick=()=>changeView('pair');
 }
@@ -744,7 +795,7 @@ let pairSession=pairRead('session'), pairState=null, pairMessage='', pairBusy=fa
 let pairDevice=pairRead('device');
 function pairSnapshot(){
  const today=tdy(), outlook=cashOutlook(today);
- return {name:pairRead('name')||'Ben',day:today,cash:bal[today],next:outlook.nextIncome,end:outlook.end,available:bal[outlook.end],
+ return {savings:st.savings||null,name:pairRead('name')||'Ben',day:today,cash:bal[today],next:outlook.nextIncome,end:outlook.end,available:bal[outlook.end],
  debts:st.debts.map(x=>({name:x.n,amount:debtBalanceAt(x,today)})),
  items:st.items.filter(i=>['income','debt','cash','card'].includes(kind(i))).map(i=>({date:i.d,title:i.t,amount:i.a,type:kind(i),status:isUnconfirmedPlan(i)?'Onay bekliyor':i.d>today&&!i.paid?'Planlandı':kind(i)==='debt'?'Ödendi':'Gerçekleşti'}))};
 }
