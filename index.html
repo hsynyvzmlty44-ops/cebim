@@ -104,9 +104,10 @@ button:focus-visible,summary:focus-visible{outline:3px solid #328776;outline-off
 .pending-link{display:block;width:100%;text-align:left;color:var(--tx);background:var(--bg);border:0;border-radius:10px;padding:10px 12px;font:inherit;margin-bottom:12px;cursor:pointer}
 .pending-link small{display:block;color:var(--mu);margin-top:2px}
 .payment-balance{display:block;color:var(--mu);font-size:.83rem;margin-top:3px}
+.pair-person{border-left:4px solid;padding-left:7px}.pair-person.seat1{border-color:#4187d8}.pair-person.seat2{border-color:#df71a4}.pair-tabs{display:flex;gap:6px;margin:10px 0}.pair-tabs [aria-pressed=true]{outline:2px solid var(--tx)}
 </style></head><body>
 <div id="preview-warning" style="background:#fff3d8;color:#75510a;padding:12px 18px;font:14px system-ui;text-align:center">Önizleme uygulamayı çalıştırmıyorsa bu dosyayı GitHub Pages üzerinde aç. Finansal verilerini önce yedekle.</div><div id="app"><header><h1>Cebim</h1><div class="header-tools"><button class="btn" id="fab" aria-label="Yeni kayıt">+ Ekle</button><button class="btn" id="searchAll">İşlem ara</button><button class="ic" id="gs" aria-label="Ayarlar ve yedek">⚙︎</button></div></header><div id="hero"></div><div id="bn"></div><div id="main"></div></div>
-<nav id="tb"><button data-v="home" class="on">Ana sayfa</button><button data-v="income">Gelirler</button><button data-v="expense">Giderler</button><button data-v="debt">Borçlar</button><button data-v="day">Takvim</button></nav>
+<nav id="tb"><button data-v="home" class="on">Ana sayfa</button><button data-v="income">Gelirler</button><button data-v="expense">Giderler</button><button data-v="debt">Borçlar</button><button data-v="day">Takvim</button><button data-v="pair">Birlikte</button></nav>
 <p class="note" id="offlineState" style="text-align:center" role="status"></p><div id="ov"></div><div id="ts"></div>
 <script>
 const S='2026-10-12',E='2031-12-31',APP_VERSION='28.11.2026 · Kayıtlı ödeme planlarını düzenleme';
@@ -124,7 +125,7 @@ let st={start:0,items:[],debts:[],fz:true,seen:[]},view='home',hk=1,mi=curMi(),b
 try{const r=JSON.parse(localStorage.getItem('cep1')||'null');if(r)st=Object.assign(st,r)}catch(e){}
 if(!Array.isArray(st.items))st.items=[];if(!Array.isArray(st.debts))st.debts=[];if(!Array.isArray(st.seen))st.seen=[];
 const save=()=>{
- try{localStorage.setItem('cep1',JSON.stringify(st))}
+ try{localStorage.setItem('cep1',JSON.stringify(st));window.dispatchEvent(new Event('cebim-saved'))}
  catch(error){
   toast('Kayıt cihazda saklanamadı. Sayfayı kapatmadan ayarlardan yedek indir.');
   throw error;
@@ -669,11 +670,11 @@ function moneyPage(page){
  <div class="home-section-title">${inc?'Gelir kaynakları':'Alışveriş / gider kategorileri'}</div>${catHtml||'<div class="panel home-muted">Bu ay henüz kayıt yok.</div>'}
  <button class="btn p" id="moneyAdd">+ ${inc?'Gelir':'Gider'} ekle</button>`;
 }
-function changeView(v){view=v;render();window.scrollTo(0,0)}
+function changeView(v){view=v;render();if(v==='pair')pairSync();window.scrollTo(0,0)}
 function render(){if(view==='home')mi=curMi();document.getElementById("preview-warning")?.remove();build();hero();banner();
 document.querySelectorAll('#tb [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
 $('hero').style.display=view==='home'?'block':'none';
-const m=$('main');m.innerHTML=view==='home'?homeView():view==='income'?moneyPage('income'):view==='expense'?moneyPage('expense'):view==='day'?dayView():view==='debt'?debtView():view==='search'?searchPage():repView();
+const m=$('main');m.innerHTML=view==='home'?homeView():view==='income'?moneyPage('income'):view==='expense'?moneyPage('expense'):view==='day'?dayView():view==='debt'?debtView():view==='search'?searchPage():view==='pair'?pairPage():repView();
 if($('bk1')){$('bk1').onclick=()=>{if(mi>0){mi--;render()}};$('bk2').onclick=()=>{if(mi<MS.length-1){mi++;render()}};$('bt').onclick=()=>{mi=curMi();render()}}
 m.querySelectorAll('[data-d]').forEach(r=>r.onclick=()=>daySheet(r.dataset.d));
 m.querySelectorAll('[data-e]').forEach(r=>r.onclick=()=>form(st.items.find(i=>i.id===r.dataset.e)));
@@ -693,7 +694,7 @@ if($('pendingReview'))$('pendingReview').onclick=()=>{
  openSearch();
 };
 if($('simulate'))$('simulate').onclick=simulateExpense;
-if(view==='search')bindSearch();
+if(view==='search')bindSearch();if(view==='pair')bindPair();
 if($('allRep'))$('allRep').onclick=()=>changeView('rep');
 if($('ha'))$('ha').onclick=()=>{const q=MS[mi]===tdy().slice(0,7)?tdy():(MS[mi]+'-01'<S?S:MS[mi]+'-01');form(null,q,hk)};
 if(view==='day'&&!window.__sc){const r=m.querySelector('.today');if(r){window.__sc=1;r.scrollIntoView({block:'start'})}}
@@ -702,9 +703,110 @@ $('nd').onclick=()=>{const id=uid();st.debts.push({id,n:'Yeni borç',p:0,r:4,due
 /* kaldırılan eski otomatik ödeme düğmesi */}
 if(view==='rep'){m.insertAdjacentHTML('afterbegin','<button class="btn" id="backHome" style="margin-bottom:14px">‹ Ana sayfa</button>');$('backHome').onclick=()=>changeView('home')}
 if(view==='rep'&&!st.seen.includes(MS[mi])){st.seen.push(MS[mi]);save();banner()}}
+const pairConfig = {"url":"https://vdijndaqkprdzvmjuzyv.supabase.co","key":"sb_publishable_5mpmCOB5jLlWm6svIRsiAg_Pyb-c7u7"};
+const pairRead=k=>{try{return JSON.parse(localStorage.getItem('cebim.pair.'+k))}catch{return null}};
+const pairWrite=(k,v)=>localStorage.setItem('cebim.pair.'+k,JSON.stringify(v));
+const pairRandom=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
+let pairSession=pairRead('session'), pairState=null, pairMessage='', pairBusy=false, pairLast='', pairFilter='both', pairMonth='', pairInvite='';
+let pairDevice=pairRead('device');
+function pairSnapshot(){
+ const today=tdy(), outlook=cashOutlook(today);
+ return {name:pairRead('name')||'Ben',day:today,cash:bal[today],next:outlook.nextIncome,end:outlook.end,available:bal[outlook.end],
+ debts:st.debts.map(x=>({name:x.n,amount:debtBalanceAt(x,today)})),
+ items:st.items.filter(i=>['income','debt','cash','card'].includes(kind(i))).map(i=>({date:i.d,title:i.t,amount:i.a,type:kind(i),status:isUnconfirmedPlan(i)?'Onay bekliyor':i.d>today&&!i.paid?'Planlandı':kind(i)==='debt'?'Ödendi':'Gerçekleşti'}))};
+}
+async function pairRequest(path,body,token){
+ const res=await fetch(pairConfig.url+path,{method:'POST',cache:'no-store',headers:{apikey:pairConfig.key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
+ const result=await res.json();
+ if(!res.ok) throw new Error(result.message||result.msg||result.error_description||'Bağlantı kurulamadı');
+ return result;
+}
+function pairSetSession(data){
+ pairSession={access:data.access_token,refresh:data.refresh_token,until:Date.now()+data.expires_in*1000};
+ pairWrite('session',pairSession);
+}
+async function pairRpc(action,invite='',data=null){
+ if(!pairDevice){pairDevice=pairRandom(32);pairWrite('device',pairDevice)}
+ if(Date.now()+60000>pairSession.until)pairSetSession(await pairRequest('/auth/v1/token?grant_type=refresh_token',{refresh_token:pairSession.refresh}));
+ return pairRequest('/rest/v1/rpc/cebim_share',{action,device:pairDevice,invite,data},pairSession.access);
+}
+function pairUpdate(){if(view==='pair'){const m=$('main');m.innerHTML=pairPage();bindPair()}}
+async function pairRun(fn,quiet=false){
+ if(pairBusy)return;
+ pairBusy=true;
+ try{await fn();pairMessage=''}catch(e){if(quiet)pairState=null;pairMessage=navigator.onLine?e.message:'Çevrimdışısın. Kayıtların bu telefonda. Bağlanınca güncellenecek.'}
+ finally{pairBusy=false;if(!quiet||pairMessage||pairState?.active)pairUpdate()}
+}
+async function pairSync(){
+ const initial=!pairState;
+ if(!pairSession||!pairConfig.url||document.hidden)return;
+ await pairRun(async()=>{
+ const old=pairState;
+ if(!navigator.onLine){pairState=null;pairLast='';throw Error('Çevrimdışı')}
+ const snap=pairSnapshot(), key=JSON.stringify(snap);
+ if(old&&view!=='pair'&&(!old.active||!old.writer||key===pairLast))return;
+ const push=old?.active&&old.writer&&key!==pairLast;
+ pairState=await pairRpc(push?'push':'read','',push?snap:null);
+ if(pairState.active&&pairState.writer){
+   if(!push && JSON.stringify(pairState.own)!==key)pairState=await pairRpc('push','',snap);
+   if(pairState.active)pairLast=key;
+ }
+ if(!pairState.active){pairLast='';if(old?.active){pairInvite='';pairUpdate()}}
+ },!initial)
+}
+function pairPage(){
+ const msg=pairMessage?'<p role="status" class="note">'+esc(pairMessage)+'</p>':'';
+ let h='<div class="tools-head"><h2>Birlikte</h2></div>'+msg;
+ if(!pairSession)return h+'<section class="panel"><h3>Ortak takvim</h3><p>İkiniz de kendi telefonunuzdan giriş yapın. Eşleşince gelirleriniz, harcamalarınız ve borçlarınız iki telefonda görünür.</p><label>E-posta<input id="pe" type="email" autocomplete="email"></label><label>Şifre<input id="pp" type="password" autocomplete="current-password"></label><button class="btn w" id="pLogin">Giriş yap</button><button class="btn w" id="pSignup">Hesap oluştur</button></section>';
+ if(!pairState?.active)return h+'<section class="panel">'+(!pairState?'<p>Eşleşme durumu kontrol ediliyor.</p><button class="btn" id="pRefresh">Yenile</button>':'<label>Birlikte ekranındaki adın<input id="pName" maxlength="35"></label><p>Daveti oluşturduğunda veya kabul ettiğinde bu telefondaki geçmiş ve planlanan hareketler, borçlar ve bakiye eşleştiğin kişiye açılır. Herkes kendi kayıtlarını düzenler.</p><button class="btn w" id="pCreate">Paylaşımı aç ve davet oluştur</button><label>Partnerinden gelen kod<input id="pCode" autocapitalize="none"></label><button class="btn w" id="pJoin">Kodu kabul et ve paylaş</button>')+'</section><button class="btn" id="pLogout">Çıkış yap</button>';
+ const mine=pairState.writer?pairSnapshot():pairState.own, peer=pairState.partner;
+ const people=[{d:mine,seat:pairState.seat,who:'me'},{d:peer?.data,seat:3-pairState.seat,who:'peer'}].filter(p=>p.d&&p.d.items instanceof Array);
+ const chosen=people.filter(p=>pairFilter==='both'||pairFilter===p.who);
+ if(!peer)h+='<section class="panel"><b>Davet bekleniyor</b><p>Davet tek kullanımlık ve 24 saat geçerli.</p>'+(pairInvite?'<input readonly value="'+att(pairInvite)+'"><button class="btn" id="pCopy">Kodu kopyala</button>':'')+'<button class="btn" id="pRenew">Yeni kod al</button></section>';
+ h+='<div class="pair-tabs">'+[['both','İkimiz'],['me','Ben'],['peer','Sevgilim']].map(([k,n])=>'<button class="btn" aria-pressed="'+(pairFilter===k)+'" data-pick="'+k+'">'+n+'</button>').join('')+'</div>';
+ const money=n=>f(Number(n)||0)+' ₺';
+ const date=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)?fullDay(d):'';
+ const label=p=>'<b class="pair-person seat'+p.seat+'">'+esc(String(p.d.name||'Partnerim'))+'</b>';
+ for(const p of chosen){
+ const d=p.d;
+ h+='<section class="panel">'+label(p)+'<div class="row"><span>Cebinde</span><strong>'+money(d.cash)+'</strong></div><div class="row"><span>'+date(d.end)+' sonunda tahmini</span><strong>'+money(d.available)+'</strong></div><small>'+(d.next?'Sonraki gelir · '+date(d.next):'Ay sonu tahmini')+'</small><h3>Borçlar</h3>'+((Array.isArray(d.debts)?d.debts:[]).map(x=>'<div class="row"><span>'+esc(String(x.name))+'</span><b>'+money(x.amount)+'</b></div>').join('')||'<small>Kayıtlı borç yok.</small>')+'</section>';
+ }
+ const month=pairMonth||tdy().slice(0,7);
+ const rows=chosen.flatMap(p=>p.d.items.filter(i=>typeof i?.date==='string'&&i.date.slice(0,7)===month).map(i=>({i,p}))).sort((a,b)=>a.i.date.localeCompare(b.i.date));
+ h+='<section class="panel"><h3>Ortak takvim</h3><input id="pMonth" type="month" value="'+att(month)+'">'+(rows.map(({i,p})=>'<div class="row"><span>'+label(p)+' · '+date(i.date)+'<br>'+esc(String(i.title))+'<br><small>'+esc(String(i.status))+'</small></span><strong>'+money(i.amount)+'</strong></div>').join('')||'<p>Bu seçimde hareket yok.</p>')+'</section>';
+ return h+(peer?'<p class="note">Partnerinin son güncellemesi · '+esc(new Date(peer.at).toLocaleString('tr-TR'))+'</p>':'')+'<button class="btn" id="pLeave">Paylaşımı sonlandır</button> <button class="btn" id="pLogout">Çıkış yap</button>';
+}
+function bindPair(){
+ const on=(id,fn)=>{if($(id))$(id).onclick=fn};
+ for(const [id,path] of [['pLogin','/auth/v1/token?grant_type=password'],['pSignup','/auth/v1/signup']])on(id,()=>pairRun(async()=>{
+ if(!pairConfig.url)throw Error('Paylaşım sunucusu henüz bağlanmadı.');
+ const data=await pairRequest(path,{email:$('pe').value.trim(),password:$('pp').value});
+ if(!data.access_token)throw Error('E-posta adresini doğruladıktan sonra giriş yap.');
+ pairSetSession(data);pairState=await pairRpc('read');
+ }));
+ for(const [id,action] of [['pCreate','create'],['pJoin','join'],['pRenew','renew']])on(id,()=>pairRun(async()=>{
+ const code=action==='join'?$('pCode').value.trim().toLowerCase():pairRandom(16);
+ if(!/^[a-f0-9]{32}$/.test(code))throw Error('Davet kodunu eksiksiz gir.');
+ if(action!=='renew'){const name=$('pName').value.trim();if(!name)throw Error('Bir ad gir.');pairWrite('name',name)}
+ const snap=pairSnapshot();pairState=await pairRpc(action,code,snap);pairLast=JSON.stringify(snap);pairInvite=action==='join'?'':code;
+ }));
+ on('pCopy',()=>navigator.clipboard.writeText(pairInvite).then(()=>toast('Kod kopyalandı')).catch(()=>toast('Kodu seçip kopyalayabilirsin.')));
+ on('pLeave',()=>{if(confirm('İkinizin paylaşımı kapatılsın mı? Telefonda tuttuğun kişisel kayıtlar korunur.'))pairRun(async()=>{pairState=await pairRpc('leave');pairLast='';pairInvite=''})});
+ on('pLogout',()=>pairRun(async()=>{pairSession=null;pairWrite('session',null);pairState=null;pairLast='';pairInvite='';pairFilter='both'}));
+ on('pRefresh',pairSync);
+ document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{pairFilter=b.dataset.pick;pairUpdate()});
+ if($('pMonth'))$('pMonth').onchange=e=>{pairMonth=e.target.value;pairUpdate()};
+}
+let pairSaveTimer;
+window.addEventListener('cebim-saved',()=>{clearTimeout(pairSaveTimer);pairSaveTimer=setTimeout(pairSync,600)});
+setInterval(pairSync,30000);
+window.addEventListener('online',pairSync);
+window.addEventListener('offline',()=>{pairState=null;pairLast='';pairMessage='Çevrimdışısın. Kişisel kayıtların bağlantı geldiğinde paylaşılacak.';pairUpdate()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pairSync()});
+
 $('fab').onclick=()=>form(null,tdy());$('gs').onclick=setSheet;$('searchAll').onclick=openSearch;
 document.querySelectorAll('#tb [data-v]').forEach(b=>b.onclick=()=>changeView(b.dataset.v));
-render();
+render();pairSync();
 if('serviceWorker' in navigator && window.isSecureContext && location.protocol!=='file:'){
  navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready)
  .then(()=>{$('offlineState').textContent='Çevrimdışı kullanıma hazır'})
