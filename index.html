@@ -125,7 +125,7 @@ let st={start:0,items:[],debts:[],fz:true,seen:[]},view='home',hk=1,mi=curMi(),b
 try{const r=JSON.parse(localStorage.getItem('cep1')||'null');if(r)st=Object.assign(st,r)}catch(e){}
 if(!Array.isArray(st.items))st.items=[];if(!Array.isArray(st.debts))st.debts=[];if(!Array.isArray(st.seen))st.seen=[];
 const save=()=>{
- try{localStorage.setItem('cep1',JSON.stringify(st))}
+ try{localStorage.setItem('cep1',JSON.stringify(st));window.dispatchEvent(new Event('cebim-saved'))}
  catch(error){
   toast('Kayıt cihazda saklanamadı. Sayfayı kapatmadan ayarlardan yedek indir.');
   throw error;
@@ -703,7 +703,7 @@ $('nd').onclick=()=>{const id=uid();st.debts.push({id,n:'Yeni borç',p:0,r:4,due
 /* kaldırılan eski otomatik ödeme düğmesi */}
 if(view==='rep'){m.insertAdjacentHTML('afterbegin','<button class="btn" id="backHome" style="margin-bottom:14px">‹ Ana sayfa</button>');$('backHome').onclick=()=>changeView('home')}
 if(view==='rep'&&!st.seen.includes(MS[mi])){st.seen.push(MS[mi]);save();banner()}}
-const pairConfig = {url:'',key:''};
+const pairConfig = {"url":"https://vdijndaqkprdzvmjuzyv.supabase.co","key":"sb_publishable_5mpmCOB5jLlWm6svIRsiAg_Pyb-c7u7"};
 const pairRead=k=>{try{return JSON.parse(localStorage.getItem('cebim.pair.'+k))}catch{return null}};
 const pairWrite=(k,v)=>localStorage.setItem('cebim.pair.'+k,JSON.stringify(v));
 const pairRandom=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -744,9 +744,13 @@ async function pairSync(){
  const old=pairState;
  if(!navigator.onLine){pairState=null;pairLast='';throw Error('Çevrimdışı')}
  const snap=pairSnapshot(), key=JSON.stringify(snap);
+ if(old&&view!=='pair'&&(!old.active||!old.writer||key===pairLast))return;
  const push=old?.active&&old.writer&&key!==pairLast;
  pairState=await pairRpc(push?'push':'read','',push?snap:null);
- if(push&&pairState.active)pairLast=key;
+ if(pairState.active&&pairState.writer){
+   if(!push && JSON.stringify(pairState.own)!==key)pairState=await pairRpc('push','',snap);
+   if(pairState.active)pairLast=key;
+ }
  if(!pairState.active){pairLast='';if(old?.active){pairInvite='';pairUpdate()}}
  },!initial)
 }
@@ -793,6 +797,8 @@ function bindPair(){
  document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{pairFilter=b.dataset.pick;pairUpdate()});
  if($('pMonth'))$('pMonth').onchange=e=>{pairMonth=e.target.value;pairUpdate()};
 }
+let pairSaveTimer;
+window.addEventListener('cebim-saved',()=>{clearTimeout(pairSaveTimer);pairSaveTimer=setTimeout(pairSync,600)});
 setInterval(pairSync,30000);
 window.addEventListener('online',pairSync);
 window.addEventListener('offline',()=>{pairState=null;pairLast='';pairMessage='Çevrimdışısın. Kişisel kayıtların bağlantı geldiğinde paylaşılacak.';pairUpdate()});
