@@ -23,6 +23,8 @@ declare
  u uuid := auth.uid(); r uuid; myseat int; h bytea; dh bytea; partner jsonb;
 begin
  if u is null then raise exception 'Giriş gerekli'; end if;
+ if not exists(select 1 from auth.sessions s where s.id=(auth.jwt()->>'session_id')::uuid and s.user_id=u and (s.not_after is null or s.not_after>now())) then raise exception 'Oturum sona erdi'; end if;
+ if action is null or action not in ('create','join','renew','leave','push','read') then raise exception 'Geçersiz işlem'; end if;
  if device is null or device !~ '^[0-9a-f]{64}$' then raise exception 'Cihaz anahtarı geçersiz'; end if;
  dh := sha256(convert_to(device,'UTF8'));
  perform pg_advisory_xact_lock(hashtextextended(u::text,0));
